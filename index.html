@@ -409,9 +409,8 @@ footer a{color:var(--m);text-decoration:none;display:block;padding:4px 0}footer 
 /* ============ CONFIGURACIÓN EDITABLE ============ */
 const CONFIG={
   contactEmail:"edverdalett@gmail.com", // correo que recibe las solicitudes
-  formEndpoint:"https://formsubmit.co/ajax/edverdalett@gmail.com", // tras activar FormSubmit, cambiar el correo por el alias aleatorio que envían
-  formCc:"salinas.menendez@gmail.com", // copia de cada solicitud
-
+  formEndpoint:"https://api.web3forms.com/submit", // servicio de formularios (Web3Forms)
+  formKey:"c815a9a8-fd6f-4697-aaaf-21589e9bac44", // clave pública del formulario en Web3Forms
   minFillMs:3500        // anti-spam: tiempo mínimo para completar el formulario
 };
 /* Estados: 1 implementado y verificado · 2 prototipo / demo funcional · 3 arquitectura especificada · 4 en exploración */
@@ -746,8 +745,8 @@ form.addEventListener('submit',e=>{e.preventDefault();
   btn.disabled=true;btn.textContent='Enviando…';out.innerHTML='<b>Enviando tu solicitud…</b>';
   const ac=new AbortController();const to=setTimeout(()=>ac.abort(),20000);
   fetch(CONFIG.formEndpoint,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({
-    _subject:'[Oráculo web] '+subj,_cc:CONFIG.formCc,_template:'table',_captcha:'false',_honey:$('#web').value,
-    nombre:$('#nm').value.trim(),organizacion:$('#org').value.trim(),email:$('#em').value.trim(),
+    access_key:CONFIG.formKey,subject:'[Oráculo web] '+subj,from_name:'Sitio Oráculo Político',botcheck:'',
+    replyto:$('#em').value.trim(),nombre:$('#nm').value.trim(),organizacion:$('#org').value.trim(),email:$('#em').value.trim(),
     perspectiva:$('#rol').value,oportunidad:$('#int').value,modulos:mods.join(', ')||'Sin especificar',contexto:$('#msg').value.trim(),origen:location.href})})
   .then(r=>{clearTimeout(to);return r.json().then(j=>({ok:r.ok,j}))})
   .then(({ok,j})=>{if(!ok||String(j.success)!=='true')throw new Error(j.message||'error');
