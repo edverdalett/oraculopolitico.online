@@ -359,7 +359,7 @@ fieldset{border:0;padding:0;margin:0}.picks{display:flex;flex-wrap:wrap;gap:8px;
    <fieldset class="f w"><legend>Módulos de interés (opcional)</legend><div class="picks" id="picks"></div></fieldset>
    <div class="f w"><label for="msg">¿Qué activos o capacidades tienes hoy?</label><textarea id="msg" name="contexto" rows="4" maxlength="1500" required></textarea><span class="err" id="msg-e"></span></div>
    <div class="hp" aria-hidden="true"><label for="web">Sitio web</label><input id="web" name="web" tabindex="-1" autocomplete="off"></div>
-   <div class="f w"><label class="consent" for="ok"><input type="checkbox" id="ok" required><span>Acepto que Oráculo Político use estos datos solo para responder a esta solicitud. No se comparten con terceros.</span></label><span class="err" id="ok-e"></span></div>
+   <div class="f w"><label class="consent" for="ok"><input type="checkbox" id="ok" required><span>Acepto que Oráculo Político use estos datos solo para responder a esta solicitud. El envío se procesa a través de un servicio de formularios y no se usa para otros fines.</span></label><span class="err" id="ok-e"></span></div>
    <div class="f w"><button class="btn" type="submit" style="justify-self:start">Iniciar conversación estratégica</button></div>
    <div id="formOut" role="status" tabindex="-1"></div>
   </form>
@@ -408,7 +408,9 @@ footer a{color:var(--m);text-decoration:none;display:block;padding:4px 0}footer 
 {
 /* ============ CONFIGURACIÓN EDITABLE ============ */
 const CONFIG={
-  contactEmail:"",      // correo que recibe las solicitudes del formulario (vacío = solo copiar mensaje)
+  contactEmail:"edverdalett@gmail.com", // correo que recibe las solicitudes
+  formEndpoint:"https://formsubmit.co/ajax/edverdalett@gmail.com", // tras activar FormSubmit, cambiar el correo por el alias aleatorio que envían
+
   minFillMs:3500        // anti-spam: tiempo mínimo para completar el formulario
 };
 /* Estados: 1 implementado y verificado · 2 prototipo / demo funcional · 3 arquitectura especificada · 4 en exploración */
@@ -732,10 +734,25 @@ form.addEventListener('submit',e=>{e.preventDefault();
   const body=`Nombre: ${$('#nm').value.trim()}\nOrganización: ${$('#org').value.trim()}\nCorreo: ${$('#em').value.trim()}\nPerspectiva: ${$('#rol').value}\nOportunidad: ${$('#int').value}\nMódulos de interés: ${mods.join(', ')||'Sin especificar'}\n\nContexto:\n${$('#msg').value.trim()}`;
   const subj=`Conversación estratégica — ${$('#org').value.trim()}`;
   const out=$('#formOut');out.style.display='block';
+  const btn=form.querySelector('button[type=submit]');
+  const fallback=note=>{
   const mail=CONFIG.contactEmail?`<a class="btn" href="mailto:${esc(CONFIG.contactEmail)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}">Abrir en mi correo</a>`:'';
-  out.innerHTML=`<b>Tu solicitud está lista para enviarse.</b><p class="mut" style="font-size:14px;margin-top:6px">${CONFIG.contactEmail?`Envíala desde tu correo a <b style="color:var(--t)">${esc(CONFIG.contactEmail)}</b>, o copia el mensaje.`:'Copia el mensaje y compártelo con el equipo de Oráculo Político por el canal que te hayan indicado.'}</p><pre>${esc(body)}</pre><div class="row">${mail}<button class="btn ghost" type="button" id="cp">Copiar mensaje</button></div>`;
+  out.innerHTML=`<b>${note||'Tu solicitud está lista para enviarse.'}</b><p class="mut" style="font-size:14px;margin-top:6px">${CONFIG.contactEmail?`Envíala desde tu correo a <b style="color:var(--t)">${esc(CONFIG.contactEmail)}</b>, o copia el mensaje.`:'Copia el mensaje y compártelo con el equipo de Oráculo Político por el canal que te hayan indicado.'}</p><pre>${esc(body)}</pre><div class="row">${mail}<button class="btn ghost" type="button" id="cp">Copiar mensaje</button></div>`;
   $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(subj+'\n\n'+body);$('#cp').textContent='Copiado'}catch(err){$('#cp').textContent='Selecciona el texto y cópialo'}};
   out.focus();track('form_ready',{mods:mods.length});
+  };
+  if(!CONFIG.formEndpoint){fallback();return}
+  btn.disabled=true;btn.textContent='Enviando…';out.innerHTML='<b>Enviando tu solicitud…</b>';
+  fetch(CONFIG.formEndpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({
+    _subject:'[Oráculo web] '+subj,_template:'table',_captcha:'false',_honey:$('#web').value,
+    nombre:$('#nm').value.trim(),organizacion:$('#org').value.trim(),email:$('#em').value.trim(),
+    perspectiva:$('#rol').value,oportunidad:$('#int').value,modulos:mods.join(', ')||'Sin especificar',contexto:$('#msg').value.trim(),origen:location.href})})
+  .then(r=>r.json().then(j=>({ok:r.ok,j})))
+  .then(({ok,j})=>{if(!ok||String(j.success)!=='true')throw new Error(j.message||'error');
+    out.innerHTML=`<b>Recibimos tu solicitud.</b><p class="mut" style="font-size:14px;margin-top:6px">El equipo de Oráculo Político te escribirá a <b style="color:var(--t)">${esc($('#em').value.trim())}</b> para agendar la conversación.</p>`;
+    form.querySelectorAll('input,select,textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else if(el.id!=='web')el.value=''});
+    btn.textContent='Solicitud enviada';out.focus();track('form_sent',{mods:mods.length})})
+  .catch(()=>{btn.disabled=false;btn.textContent='Iniciar conversación estratégica';fallback('No pudimos enviar el formulario. Puedes enviarlo desde tu correo.');track('form_error')});
 });
 }
 </script>
