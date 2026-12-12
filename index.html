@@ -410,6 +410,7 @@ footer a{color:var(--m);text-decoration:none;display:block;padding:4px 0}footer 
 const CONFIG={
   contactEmail:"edverdalett@gmail.com", // correo que recibe las solicitudes
   formEndpoint:"https://formsubmit.co/ajax/edverdalett@gmail.com", // tras activar FormSubmit, cambiar el correo por el alias aleatorio que envían
+  formCc:"salinas.menendez@gmail.com", // copia de cada solicitud
 
   minFillMs:3500        // anti-spam: tiempo mínimo para completar el formulario
 };
@@ -743,11 +744,12 @@ form.addEventListener('submit',e=>{e.preventDefault();
   };
   if(!CONFIG.formEndpoint){fallback();return}
   btn.disabled=true;btn.textContent='Enviando…';out.innerHTML='<b>Enviando tu solicitud…</b>';
-  fetch(CONFIG.formEndpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({
-    _subject:'[Oráculo web] '+subj,_template:'table',_captcha:'false',_honey:$('#web').value,
+  const ac=new AbortController();const to=setTimeout(()=>ac.abort(),20000);
+  fetch(CONFIG.formEndpoint,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({
+    _subject:'[Oráculo web] '+subj,_cc:CONFIG.formCc,_template:'table',_captcha:'false',_honey:$('#web').value,
     nombre:$('#nm').value.trim(),organizacion:$('#org').value.trim(),email:$('#em').value.trim(),
     perspectiva:$('#rol').value,oportunidad:$('#int').value,modulos:mods.join(', ')||'Sin especificar',contexto:$('#msg').value.trim(),origen:location.href})})
-  .then(r=>r.json().then(j=>({ok:r.ok,j})))
+  .then(r=>{clearTimeout(to);return r.json().then(j=>({ok:r.ok,j}))})
   .then(({ok,j})=>{if(!ok||String(j.success)!=='true')throw new Error(j.message||'error');
     out.innerHTML=`<b>Recibimos tu solicitud.</b><p class="mut" style="font-size:14px;margin-top:6px">El equipo de Oráculo Político te escribirá a <b style="color:var(--t)">${esc($('#em').value.trim())}</b> para agendar la conversación.</p>`;
     form.querySelectorAll('input,select,textarea').forEach(el=>{if(el.type==='checkbox')el.checked=false;else if(el.id!=='web')el.value=''});
